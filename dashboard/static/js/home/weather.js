@@ -69,7 +69,10 @@ export async function loadWeather() {
   if (st) {
     if (st.hum != null) facts.push(`<span>humidity <b>${st.hum}%</b></span>`);
     if (st.wind_kmh != null) facts.push(`<span>wind <b>${Math.round(st.wind_kmh)}</b> km/h</span>`);
+    // Third slot: today's rain; on a dry day, the moon there during the day (at night it takes UV's slot).
+    const day = f && isDaytime(f);
     if (st.today_rain) facts.push(`<span>rain <b>${st.today_rain}</b> mm</span>`);
+    else if (day && w.moon) facts.push(moonFact(w.moon));
     if (st.press != null) {
       // Barometer tendency over 3 h: ±1 hPa or more counts as rising/falling.
       const d = st.press_3h, arrow = d == null ? "" : d >= 1 ? " ↗" : d <= -1 ? " ↘" : " →";
@@ -78,8 +81,8 @@ export async function loadWeather() {
     }
     // The console's own sensor, indoors: fixed slot before UV (which hides at night).
     if (st.temp_in != null) facts.push(`<span>inside <b>${deg(st.temp_in)}</b>${st.hum_in != null ? ` · <b>${st.hum_in}%</b>` : ""}</span>`);
-    if (st.uv != null && f && isDaytime(f)) facts.push(`<span>UV <b>${st.uv}</b></span>`);
-    else if (f && w.moon) facts.push(moonFact(w.moon));
+    if (st.uv != null && day) facts.push(`<span>UV <b>${st.uv}</b></span>`);
+    else if (f && !day && w.moon) facts.push(moonFact(w.moon));
   } else if (first) {
     // Station off: the forecast's current hour.
     if (first.hum != null) facts.push(`<span>humidity <b>${Math.round(first.hum)}%</b></span>`);

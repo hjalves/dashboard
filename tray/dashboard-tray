@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""dashboard-tray: tray icon to start and stop the dashboard on demand.
+
+The dashboard is two systemd user services: dashboard.service (the data server) and
+dashboard-kiosk.service (the Firefox window). Stop closes the window and stops the server;
+Start brings both back. Runs on the system Python with python-pystray (as sleepq-tray does);
+on Wayland the tray must support StatusNotifierItem (the Xfce panel's "Status Tray" plugin does).
+"""
+import os
+import subprocess
+import threading
+import webbrowser
+
+os.environ.setdefault("PYSTRAY_BACKEND", "appindicator")  # the only pystray backend that works on Wayland
+
+import pystray  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
+
+SERVER, WINDOW = "dashboard.service", "dashboard-kiosk.service"
+URL = "http://localhost:8001/"
+# Metro tiles: the dashboard's own colours when running, grey when stopped, amber when half up.
+TILES = [(15, 95, 168), (75, 42, 123), (46, 125, 50), (90, 90, 96)]
+GREY, AMBER = (128, 128, 128), (230, 150, 20)
+
+
+def active(unit: str) -> bool:
+    return subprocess.run(["systemctl", "--user", "is-active", "--quiet", unit]).returncode == 0
+
+
+def systemctl(*args: str) -> None:
+    subprocess.run(["systemctl", "--user", *args], check=False)
+
+
+def make_icon(state: str) -> Image.Image:
+    """Four tiles in a 2×2 grid, like the dashboard."""
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for i, (x, y) in enumerate(((4, 4), (34, 4), (4, 34), (34, 34))):
+        color = TILES[i] if state == "running" else AMBER if state == "partial" else GREY
+        d.rectangle((x, y, x + 25, y + 25), fill=color + (255,))
+    return img
+
+
+class Tray:
+    def __init__(self, interval: float = 5):
+        self.interval = interval
+        self.server = self.window = False
+        self.stop_event = threading.Event()
+        self.icon = pystray.Icon("dashboard", make_icon("stopped"), "Dashboard", menu=self.menu())
+
+    def state(self) -> str:
+        if self.server and self.window:
+            return "running"
+        return "partial" if self.server or self.window else "stopped"
+
+    def label(self) -> str:
+        return {"running": "Dashboard: running",
+                "partial": f"Dashboard: {'server only (window closed)' if self.server else 'window only (server stopped)'}",
+                "stopped": "Dashboard: stopped"}[self.state()]
+
+    def refresh(self) -> None:
+        self.server, self.window = active(SERVER), active(WINDOW)
+        self.icon.icon = make_icon(self.state())
+        self.icon.title = self.label()
+        self.icon.update_menu()
+
+    def loop(self) -> None:
+        while not self.stop_event.is_set():
+            self.refresh()
+            self.stop_event.wait(self.interval)
+
+    def run_bg(self, fn) -> None:
+        def work():
+            fn()
+            self.refresh()
+        threading.Thread(target=work, daemon=True).start()
+
+    def start(self, *_):
+        self.run_bg(lambda: systemctl("start", SERVER, WINDOW))
+
+    def stop(self, *_):
+        self.run_bg(lambda: systemctl("stop", WINDOW, SERVER))
+
+    def restart_window(self, *_):
+        self.run_bg(lambda: systemctl("restart", WINDOW))
+
+    def menu(self):
+        return pystray.Menu(
+            lambda: (
+                pystray.MenuItem(self.label(), None, enabled=False),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("Start", self.start, enabled=lambda _i: self.state() != "running"),
+                pystray.MenuItem("Stop", self.stop, enabled=lambda _i: self.state() != "stopped"),
+                pystray.MenuItem("Restart window", self.restart_window, enabled=lambda _i: self.server),
+                pystray.MenuItem("Open in a browser", lambda: webbrowser.open(URL), enabled=lambda _i: self.server),
+                pystray.Menu.SEPARATOR,
+                pystray.MenuItem("Quit tray", self.quit),
+            )
+        )
+
+    def quit(self, *_):
+        self.stop_event.set()
+        self.icon.stop()
+
+    def run(self) -> None:
+        def setup(icon):
+            icon.visible = True
+            threading.Thread(target=self.loop, daemon=True).start()
+        self.icon.run(setup)
+
+
+if __name__ == "__main__":
+    Tray().run()

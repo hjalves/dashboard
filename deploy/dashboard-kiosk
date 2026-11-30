@@ -1,5 +1,6 @@
 #!/bin/bash
-# Dashboard browser window with its own Firefox profile; restarts the browser if it exits.
+# Dashboard browser window with its own Firefox profile. Run by dashboard-kiosk.service, which
+# restarts it if it exits; stop it with `systemctl --user stop dashboard-kiosk` (or the tray).
 # Not --kiosk: that covers the XFCE panel. Instead the window has app_id "dashboard", which a
 # labwc window rule maximizes without decorations (see README), and userChrome.css hides the UI.
 URL=${DASHBOARD_URL:-http://localhost:8001/}
@@ -10,7 +11,4 @@ cp -f "$SRC/user.js" "$PROFILE/user.js"
 cp -f "$SRC/userChrome.css" "$PROFILE/chrome/userChrome.css"
 
 until curl -sf -o /dev/null "$URL"; do sleep 2; done
-while true; do
-    firefox --no-remote --name dashboard --class dashboard --profile "$PROFILE" "$URL"
-    sleep 3
-done
+exec firefox --no-remote --name dashboard --class dashboard --profile "$PROFILE" "$URL"

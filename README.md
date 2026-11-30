@@ -148,6 +148,17 @@ Notes:
   channel's host and rewrites playlists so segments come through it too. The rest play directly.
 - The GitHub token comes from `gh auth token` (keyring) unless `GITHUB_TOKEN` is set in the unit.
 
+## Starting and stopping
+
+The dashboard is two systemd user services: `dashboard.service` (the server, enabled, runs at boot
+thanks to linger) and `dashboard-kiosk.service` (the Firefox window; the autostart entry imports
+the desktop session's environment and starts it at login; starting it also starts the server).
+
+The **tray icon** (`tray/dashboard-tray`, autostarted, system Python + python-pystray like
+sleepq-tray) shows four tiles: coloured when both run, amber when only one does, grey when
+stopped. Its menu: **Start**, **Stop** (closes the window and stops the server), **Restart window**,
+**Open in a browser**, **Quit tray**. From a shell: `systemctl --user stop dashboard-kiosk dashboard`.
+
 ## Browser choice
 
 Measured on asus-arch (i5-2450M, HD 3000, `libva-intel-driver`) on 2026-11-25 with

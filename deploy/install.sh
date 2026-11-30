@@ -34,10 +34,13 @@ git pull -q --ff-only
 echo "deployed $(git log -1 --format='%h %s')"
 UV_PYTHON_PREFERENCE=only-managed uv sync --frozen --no-dev -q
 install -Dm644 deploy/dashboard.service ~/.config/systemd/user/dashboard.service
+install -Dm644 deploy/dashboard-kiosk.service ~/.config/systemd/user/dashboard-kiosk.service
+install -Dm755 tray/dashboard-tray ~/.local/bin/dashboard-tray
 install -Dm755 deploy/dashboard-kiosk ~/.local/bin/dashboard-kiosk
 mkdir -p ~/.config/autostart
+install -Dm644 deploy/dashboard-kiosk.desktop ~/.config/autostart/dashboard-kiosk.desktop
 # Absolute path: the XFCE session PATH has no ~/.local/bin
-sed "s|@HOME@|$HOME|" deploy/dashboard-kiosk.desktop > ~/.config/autostart/dashboard-kiosk.desktop
+sed "s|@HOME@|$HOME|" deploy/dashboard-tray.desktop > ~/.config/autostart/dashboard-tray.desktop
 mkdir -p ~/.config/dashboard
 [ -f ~/.config/dashboard/config.toml ] || cp config.example.toml ~/.config/dashboard/config.toml
 systemctl --user daemon-reload

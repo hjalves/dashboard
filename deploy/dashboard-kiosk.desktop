@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Dashboard kiosk
-Comment=Dashboard browser window on this machine's monitor
-Exec=@HOME@/.local/bin/dashboard-kiosk
+Comment=Dashboard browser window on this machine's monitor (dashboard-kiosk.service)
+Exec=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP; systemctl --user start dashboard-kiosk.service'
 X-GNOME-Autostart-enabled=true

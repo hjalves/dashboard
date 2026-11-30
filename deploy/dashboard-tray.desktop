@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Dashboard tray
+Comment=Tray icon to start and stop the dashboard
+Exec=@HOME@/.local/bin/dashboard-tray
+Terminal=false
+X-GNOME-Autostart-enabled=true

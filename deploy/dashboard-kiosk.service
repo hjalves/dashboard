@@ -1,0 +1,11 @@
+[Unit]
+Description=Dashboard window (Firefox, maximized below the panel)
+# Starting the window also starts the server it shows.
+Wants=dashboard.service
+After=dashboard.service
+
+[Service]
+# Needs the desktop session's environment (WAYLAND_DISPLAY…), imported by the autostart entry.
+ExecStart=%h/.local/bin/dashboard-kiosk
+Restart=always
+RestartSec=3

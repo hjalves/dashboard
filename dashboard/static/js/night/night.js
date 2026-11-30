@@ -26,7 +26,8 @@ async function loadWeather() {
   const f = w.forecast.data, st = w.station && w.station.data;
   const first = f && f.hourly[0];
   const temp = st ? st.temp : first && first.temp;
-  const lohi = st && st.today_low != null ? ` · low ${deg(st.today_low)} high ${deg(st.today_high)}` : "";
+  // Today's low/high: IPMA's forecast for today, as on the weather tile.
+  const lohi = w.today && w.today.min != null ? ` · low ${deg(w.today.min)} high ${deg(w.today.max)}` : "";
   $("nt-now").innerHTML = first || temp != null
     ? `${first ? weatherIcon(first.symbol ?? first.type, first.day) : ""}<span class="nt-temp">${deg(temp)}</span>
        <span class="nt-desc">${esc(first ? first.desc || "" : "")}${lohi}</span>`

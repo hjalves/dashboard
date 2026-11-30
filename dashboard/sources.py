@@ -462,11 +462,15 @@ async def fetch_moon(lat: float, lon: float) -> dict:
     async with client() as c:
         rs = await asyncio.gather(*(c.get(METNO_MOON.format(lat=lat, lon=lon, date=today + timedelta(days=k)))
                                     for k in (0, 1)))
-    events, phase = [], None
+    events, phase, phases = [], None, []
     for r in rs:
         r.raise_for_status()
-        p = r.json()["properties"]
+        j = r.json()
+        p = j["properties"]
         phase = p["moonphase"] if phase is None else phase
+        # MET gives one phase per day, for the start of its interval: the page interpolates
+        # between these to get the phase (and % lit) for the current moment.
+        phases.append({"time": j["when"]["interval"][0], "phase": p["moonphase"]})
         for kind in ("moonrise", "moonset"):
             if p.get(kind) and p[kind].get("time"):
                 t = datetime.fromisoformat(p[kind]["time"]).astimezone(TZ)
@@ -474,7 +478,7 @@ async def fetch_moon(lat: float, lon: float) -> dict:
     events.sort(key=lambda e: e["time"])
     # Phase angle: 0 new, 90 first quarter, 180 full, 270 last quarter. Lit fraction from it.
     lit = round((1 - math.cos(math.radians(phase))) / 2 * 100) if phase is not None else None
-    return {"phase": phase, "lit": lit, "events": events}
+    return {"phase": phase, "lit": lit, "events": events, "phases": phases}
 
 
 # ---------------------------------------------------------------- calendar

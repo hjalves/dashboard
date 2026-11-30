@@ -332,6 +332,21 @@ def summarize_traffic(samples: list[dict], status: dict, bucket: int = 900) -> d
     }
 
 
+async def fetch_ipma_today(location: int) -> dict:
+    """Today's forecast low/high from IPMA (its daily summary for today), whatever the forecast
+    tile's source: the weather "now" tile always shows these."""
+    async with client() as c:
+        r = await c.get(IPMA_FORECAST.format(id=location))
+        r.raise_for_status()
+        rows = r.json()
+    today = datetime.now(TZ).date().isoformat()
+    row = next((x for x in rows if x.get("idPeriodo") == 24 and x["dataPrev"][:10] == today), None)
+    if not row:
+        raise RuntimeError("IPMA has no forecast for today")
+    return {"date": today, "min": _num(row.get("tMin")), "max": _num(row.get("tMax")),
+            "updated": row.get("dataUpdate")}
+
+
 # ---------------------------------------------------------------- met.no
 
 METNO = "https://api.met.no/weatherapi/locationforecast/2.0/complete?lat={lat:.4f}&lon={lon:.4f}"

@@ -50,13 +50,12 @@ export async function loadWeather() {
   $("w-src").textContent = st ? "· station" : "· forecast";
   forecast = f;
   const first = f && f.hourly[0];
-  const today = f && f.daily.find((d) => d.date === new Date().toLocaleDateString("sv-SE"));
 
   $("w-temp").textContent = deg(st ? st.temp : first && first.temp);
   $("w-desc").textContent = first ? first.desc || "" : "";
   $("w-icon").innerHTML = first ? weatherIcon(first.symbol ?? first.type, first.day) : "";
-  const hi = st && st.today_high != null ? st.today_high : today && today.max;
-  const lo = st && st.today_low != null ? st.today_low : today && today.min;
+  // Today's low/high: always IPMA's forecast for today (not the station, not the tile's source).
+  const lo = w.today ? w.today.min : null, hi = w.today ? w.today.max : null;
   const hilo = [];
   if (lo != null) hilo.push(`low ${deg(lo)}`);
   if (hi != null) hilo.push(`high ${deg(hi)}`);

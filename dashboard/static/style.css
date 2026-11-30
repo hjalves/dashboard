@@ -273,6 +273,10 @@ body.idle .tv-mute:not(.on) { opacity: 0; }
 .src-back { background: #06355f !important; gap: 1.6rem; }
 .weather-now .src-back { gap: .8rem; padding: 1.8rem 2.2rem 1.4rem; }
 .weather-now .src-desc { display: none; }
+.now-back .step-row { margin-top: auto; }
+.back-sub.now-sub { font-size: 1.6rem; line-height: 1.45; color: var(--ink-2); -webkit-line-clamp: 4; }
+.now-back .step-row .chip { line-height: 4.4rem; padding: 0 2.4rem; font-size: 1.9rem; }
+.now-back .step-row .nb-label { font-size: 1.9rem; margin-right: 1rem; }
 .step-row .chip { line-height: 3.6rem; }
 .step-row .nb-label { width: auto; margin-right: .4rem; }
 .step-row .nb-opts { flex-wrap: nowrap; }

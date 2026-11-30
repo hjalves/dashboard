@@ -224,7 +224,13 @@ export function initWeather(scene) {
     back.innerHTML = SOURCE_BACK;
     const tile = back.closest(".tile"), msg = back.querySelector(".picker-msg");
     back.querySelector(".opt-row").outerHTML = OPT_ROWS[tile.id] || "";
-    if (tile.id === "weather-now") back.querySelector(".back-title").textContent = "weather";
+    if (tile.id === "weather-now") {
+      // The "now" tile only chooses the station; the forecast source lives on the forecast tile.
+      back.querySelector(".back-title").textContent = "weather";
+      back.querySelector(".src-options").outerHTML = `<div class="back-sub now-sub">on: current conditions from your weather station
+        (temperature, humidity, wind, rain, pressure, indoors, UV).<br>off: the forecast's current hour instead.</div>`;
+      back.classList.add("now-back");
+    }
     back.querySelector(".btn").addEventListener("click", hideBack);
     back.addEventListener("click", async (e) => {
       const sta = e.target.closest("[data-station]");

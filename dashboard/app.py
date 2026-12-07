@@ -318,13 +318,15 @@ def build_app(cfg: dict) -> Starlette:
 
     async def tv_ep(_):
         info, guide = await asyncio.gather(tv.get(), epg.get())
-        ch = current_channel()
+        off = bool(state.get("tv_off"))
+        ch = None if off else current_channel()
         guides = guide["data"] or {}
         channel = {**info, "data": None}
         if ch:
             channel["data"] = {"name": ch["name"], "url": play_url(ch), "logo": ch["logo"], "tvg_id": ch["tvg_id"],
                                "proxied": ch["proxy"]}
         return JSONResponse({
+            "off": off,
             "channel": channel,
             "epg": {**guide, "data": guides.get(ch["tvg_id"], []) if ch else []},
             "lineup": [{"name": c["name"], "logo": c["logo"], "now": now_title(guides.get(c["tvg_id"], [])),
@@ -334,11 +336,18 @@ def build_app(cfg: dict) -> Starlette:
     async def tv_channel_ep(req):
         if not csrf_ok(req):
             return JSONResponse({"error": "missing X-Dashboard header"}, status_code=403)
-        name = (await req.json()).get("name")
+        body = await req.json()
+        if body.get("off") is True:  # {"off": true}: no channel until one is chosen again
+            state["tv_off"] = True
+            config.save_state(state)
+            log.info("tv turned off")
+            return await tv_ep(req)
+        name = body.get("name")
         await tv.get()
         if not any(c["name"] == name for c in tv_channels()):
             return JSONResponse({"error": f"unknown channel {name!r}"}, status_code=400)
         state["tv_channel"] = name
+        state["tv_off"] = False
         config.save_state(state)
         log.info("tv channel set to %s", name)
         return await tv_ep(req)

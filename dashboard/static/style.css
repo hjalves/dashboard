@@ -154,6 +154,9 @@ body.idle, body.idle * { cursor: none !important; }
 }
 body.idle .tv-mute:not(.on) { opacity: 0; }
 .tv-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--ink-3); pointer-events: none; }
+/* Off: no channel, just a dim label; a click turns the tile over to pick one. */
+.tv.off { cursor: pointer; }
+.tv.off .tv-overlay, .tv.off .tv-mute { display: none; }
 
 .tv-back { background: #141416 !important; }
 .ch-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: .8rem; }

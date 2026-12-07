@@ -1,5 +1,6 @@
 /* Live TV tile (hls.js, global from vendor/hls.min.js). Click toggles sound.
-   Leaving the scene stops a muted channel (saves CPU); with sound on it keeps playing. */
+   Leaving the scene stops a muted channel (saves CPU); with sound on it keeps playing.
+   Off (from the back): no channel at all until one is picked again; a click turns the tile over. */
 import { $, esc, getJSON, postJSON, hhmm, poll, MIN } from "../core.js";
 import { showBack, hideBack, isBack, onRightClick } from "../backs.js";
 
@@ -42,6 +43,17 @@ export const tv = {
     this.suspended = true;
     this.stop();
   },
+  off() {
+    this.stop();
+    this.url = null;
+    this.suspended = false;
+    this.epg = [];
+    this.shownTitle = null;
+    const v = $("tv-video");
+    v.muted = true;
+    $("tv-mute").classList.remove("on");
+    $("tv-status").textContent = "tv off";
+  },
   resume() {
     if (this.suspended) this.start(this.url);  // rejoins the live edge
   },
@@ -55,6 +67,7 @@ export const tv = {
 };
 
 let lineup = [];
+let isOff = false;
 
 async function loadTv() {
   applyTv(await getJSON("/api/tv"));
@@ -62,6 +75,9 @@ async function loadTv() {
 
 function applyTv(r) {
   lineup = r.lineup || [];
+  isOff = !!r.off;
+  $("tv").classList.toggle("off", isOff);
+  if (isOff) { if (tv.url || $("tv-status").textContent !== "tv off") tv.off(); return; }
   const ch = r.channel.data;
   if (!ch) { $("tv-status").textContent = "channel unavailable"; return; }
   $("tv-channel").textContent = ch.name;
@@ -93,16 +109,29 @@ function renderEpg() {
 
 /* Back of the tile: the channels, each with what's on now; a click switches and turns it back. */
 function renderChannels() {
+  $("ch-off").hidden = isOff;
   $("ch-grid").innerHTML = lineup.map((c) => `<div class="ch${c.current ? " on" : ""}" data-name="${esc(c.name)}">
     <div class="ch-name">${esc(c.name)}</div><div class="ch-now">${esc(c.now || "")}</div></div>`).join("");
 }
 
 export function initTv(scene, onSceneChange) {
-  onRightClick($("tv"), async () => {
+  const flip = async () => {
     $("ch-msg").textContent = "";
     renderChannels();
     showBack($("tv"));
     try { applyTv(await getJSON("/api/tv")); renderChannels(); } catch (e) { /* keep what we have */ }
+  };
+  onRightClick($("tv"), flip);
+  $("ch-off").addEventListener("click", async (e) => {
+    e.stopPropagation();
+    $("ch-msg").textContent = "turning off…";
+    try {
+      const r = await postJSON("/api/tv/channel", { off: true });
+      hideBack();
+      applyTv(r);
+    } catch (err) {
+      $("ch-msg").textContent = "not changed: " + err.message;
+    }
   });
   $("ch-grid").addEventListener("click", async (e) => {
     e.stopPropagation();
@@ -120,6 +149,7 @@ export function initTv(scene, onSceneChange) {
   $("ch-cancel").addEventListener("click", (e) => { e.stopPropagation(); hideBack(); });
   $("tv").addEventListener("click", () => {
     if (isBack($("tv"))) return;  // clicks on the back choose a channel, not sound
+    if (isOff) { flip(); return; }  // nothing to unmute: offer the channels instead
     const v = $("tv-video");
     v.muted = !v.muted;
     $("tv-mute").classList.toggle("on", !v.muted);

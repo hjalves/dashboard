@@ -316,6 +316,11 @@ def build_app(cfg: dict) -> Starlette:
         now = datetime.now(timezone.utc).isoformat()
         return next((p["title"] for p in progs if p["start"] <= now < p["stop"]), None)
 
+    def upcoming(progs: list[dict], n: int = 6) -> list[dict]:
+        """What's on now and next, for the guide the tile shows while the TV is off."""
+        now = datetime.now(timezone.utc).isoformat()
+        return [{"start": p["start"], "stop": p["stop"], "title": p["title"]} for p in progs if p["stop"] > now][:n]
+
     async def tv_ep(_):
         info, guide = await asyncio.gather(tv.get(), epg.get())
         off = bool(state.get("tv_off"))
@@ -330,6 +335,7 @@ def build_app(cfg: dict) -> Starlette:
             "channel": channel,
             "epg": {**guide, "data": guides.get(ch["tvg_id"], []) if ch else []},
             "lineup": [{"name": c["name"], "logo": c["logo"], "now": now_title(guides.get(c["tvg_id"], [])),
+                        "guide": upcoming(guides.get(c["tvg_id"], [])),
                         "current": ch is not None and c["name"] == ch["name"]} for c in tv_channels()],
         })
 

@@ -154,9 +154,27 @@ body.idle, body.idle * { cursor: none !important; }
 }
 body.idle .tv-mute:not(.on) { opacity: 0; }
 .tv-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: var(--ink-3); pointer-events: none; }
-/* Off: no channel, just a dim label; a click turns the tile over to pick one. */
-.tv.off { cursor: pointer; }
+/* Off: no channel. The tile shows what's on each channel instead (or a dim "tv off" if the guide
+   is empty); a click on a channel tunes to it, anywhere else turns the tile over. */
+.tv.off { cursor: pointer; background: #141416; }
 .tv.off .tv-overlay, .tv.off .tv-mute { display: none; }
+.tv-guide { position: absolute; inset: 0; padding: var(--pad); display: flex; flex-direction: column; gap: .8rem; }
+.tv-guide[hidden] { display: none; }
+.tg-head { display: flex; justify-content: space-between; align-items: baseline; color: var(--ink-3); margin-bottom: .4rem; }
+.tg-head .label { font-size: 2.2rem; color: var(--ink-2); }
+.tg-head .tg-off { font-size: 1.6rem; }
+.tg-row { flex: 1; min-height: 0; display: flex; align-items: center; gap: 2rem; padding: 0 2rem 0 0;
+  background: rgba(255, 255, 255, .05); transition: background .15s; overflow: hidden; }
+.tg-row:hover { background: rgba(255, 255, 255, .12); }
+/* Square logos fill the box; transparent ones (see logoKind in tv.js) sit on white with a margin. */
+.tg-logo { flex: none; height: 100%; aspect-ratio: 1; background: center / cover no-repeat; }
+.tg-logo.clear { background-color: #fff; background-size: 84%; background-repeat: no-repeat; background-position: center; }
+.tg-body { flex: 1; min-width: 0; }
+.tg-top { display: flex; justify-content: space-between; gap: 1rem; font-size: 1.6rem; color: var(--ink-3); }
+.tg-prog { font-size: 2.6rem; font-weight: 400; margin-top: .1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-bar { height: .3rem; background: rgba(255, 255, 255, .2); margin-top: .7rem; }
+.tg-bar div { height: 100%; background: #fff; }
+.tg-next { font-size: 1.6rem; color: var(--ink-3); margin-top: .6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .tv-back { background: #141416 !important; }
 .ch-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: .8rem; }

@@ -1,6 +1,7 @@
 /* Live TV tile (hls.js, global from vendor/hls.min.js). Click toggles sound.
    Leaving the scene stops a muted channel (saves CPU); with sound on it keeps playing.
-   Off (from the back): no channel at all until one is picked again; a click turns the tile over. */
+   Off (from the back): no channel at all until one is picked again. The tile shows what's on each
+   channel instead; a click on one tunes to it, anywhere else turns the tile over. */
 import { $, esc, getJSON, postJSON, hhmm, poll, MIN } from "../core.js";
 import { showBack, hideBack, isBack, onRightClick } from "../backs.js";
 
@@ -77,6 +78,8 @@ function applyTv(r) {
   lineup = r.lineup || [];
   isOff = !!r.off;
   $("tv").classList.toggle("off", isOff);
+  for (const c of lineup) c.progs = (c.guide || []).map((p) => ({ ...p, s: new Date(p.start).getTime(), e: new Date(p.stop).getTime() }));
+  renderGuide();
   if (isOff) { if (tv.url || $("tv-status").textContent !== "tv off") tv.off(); return; }
   const ch = r.channel.data;
   if (!ch) { $("tv-status").textContent = "channel unavailable"; return; }
@@ -105,6 +108,60 @@ function renderEpg() {
   $("tv-next").textContent = next ? `next ${hhmm(next.s)} ${next.title}` : "";
   const title = cur ? cur.title + cur.s : null;
   if (title !== tv.shownTitle) { tv.shownTitle = title; showOverlay(20000); }
+}
+
+/* Does a logo fill its square (solid) or have a transparent background (clear)? Checked once per
+   logo by reading a corner pixel (the logo host allows cross-origin reads); unknown until loaded. */
+const logoKinds = new Map();
+function logoKind(url) {
+  if (!url) return "";
+  if (logoKinds.has(url)) return logoKinds.get(url);
+  logoKinds.set(url, "");
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      const corner = g.getImageData(2, 2, 1, 1).data[3];
+      logoKinds.set(url, corner < 128 ? "clear" : "solid");
+    } catch (e) { logoKinds.set(url, "clear"); }
+    renderGuide();
+  };
+  img.onerror = () => logoKinds.set(url, "clear");
+  img.src = url;
+  return "";
+}
+
+/* While off: each channel's logo, what's on now (with how far along it is) and what's next. */
+function renderGuide() {
+  const g = $("tv-guide");
+  const shown = isOff && lineup.length > 0;
+  g.hidden = !shown;
+  $("tv-status").style.visibility = shown ? "hidden" : "";
+  if (!shown) { g.innerHTML = ""; return; }
+  const now = Date.now();
+  g.innerHTML = `<div class="tg-head"><span class="label">what's on</span><span class="tg-off">tv off</span></div>` +
+    lineup.map((c) => {
+      const progs = (c.progs || []).filter((p) => p.e > now);
+      const cur = progs.find((p) => p.s <= now), next = progs.find((p) => p.s > now);
+      const pct = cur ? ((now - cur.s) / (cur.e - cur.s)) * 100 : 0;
+      const logo = c.logo ? ` style="background-image:url('${esc(c.logo)}')"` : "";
+      return `<div class="tg-row" data-name="${esc(c.name)}"><div class="tg-logo ${logoKind(c.logo)}"${logo}></div><div class="tg-body">
+        <div class="tg-top"><span>${esc(c.name)}</span><span>${cur ? `${hhmm(cur.s)}–${hhmm(cur.e)}` : ""}</span></div>
+        <div class="tg-prog">${esc(cur ? cur.title : "no guide")}</div>
+        <div class="tg-bar"><div style="width:${pct.toFixed(1)}%"></div></div>
+        <div class="tg-next">${next ? `next ${hhmm(next.s)} ${esc(next.title)}` : ""}</div></div></div>`;
+    }).join("");
+}
+
+async function tune(name) {
+  const r = await postJSON("/api/tv/channel", { name });
+  hideBack();
+  applyTv(r);
+  return r;
 }
 
 /* Back of the tile: the channels, each with what's on now; a click switches and turns it back. */
@@ -139,17 +196,20 @@ export function initTv(scene, onSceneChange) {
     if (!c) return;
     $("ch-msg").textContent = "tuning…";
     try {
-      const r = await postJSON("/api/tv/channel", { name: c.dataset.name });
-      hideBack();
-      applyTv(r);
+      await tune(c.dataset.name);
     } catch (err) {
       $("ch-msg").textContent = "not changed: " + err.message;
     }
   });
   $("ch-cancel").addEventListener("click", (e) => { e.stopPropagation(); hideBack(); });
-  $("tv").addEventListener("click", () => {
+  $("tv").addEventListener("click", (e) => {
     if (isBack($("tv"))) return;  // clicks on the back choose a channel, not sound
-    if (isOff) { flip(); return; }  // nothing to unmute: offer the channels instead
+    if (isOff) {  // nothing to unmute: a channel in the guide tunes to it, anywhere else turns the tile over
+      const row = e.target.closest(".tg-row");
+      if (row) tune(row.dataset.name).catch((err) => console.warn("tune failed", err));
+      else flip();
+      return;
+    }
     const v = $("tv-video");
     v.muted = !v.muted;
     $("tv-mute").classList.toggle("on", !v.muted);
@@ -160,7 +220,7 @@ export function initTv(scene, onSceneChange) {
     if (entering) tv.resume(); else tv.suspend();
   });
   poll(loadTv, 15 * MIN, scene);
-  setInterval(renderEpg, 30000);
+  setInterval(() => { renderEpg(); renderGuide(); }, 30000);
   setInterval(() => tv.watchdog(), 5000);
   setInterval(() => showOverlay(10000), 10 * MIN);
 }

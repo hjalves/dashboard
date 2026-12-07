@@ -12,6 +12,7 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -805,14 +806,33 @@ async def _needs_proxy(c: httpx.AsyncClient, url: str) -> bool:
     return r.status_code != 200 or acao not in ("*", "http://dashboard.invalid")
 
 
+async def _hls_variant(c: httpx.AsyncClient, ch: dict) -> str:
+    """The channel's HLS address if the playlist gives DASH and the server has both. Wowza servers
+    (e.g. RTP's) publish each live stream as .../<name>.smil/manifest.mpd and .../playlist.m3u8; the
+    tile plays only HLS. Kept as given when the HLS address doesn't answer with a playlist."""
+    url = ch["url"]
+    parts = urlsplit(url)
+    if not parts.path.endswith(".smil/manifest.mpd"):
+        return url
+    hls = urlunsplit(parts._replace(path=parts.path.removesuffix("manifest.mpd") + "playlist.m3u8"))
+    try:
+        r = await c.get(hls, headers={"User-Agent": BROWSER_UA, **ch["headers"]}, timeout=15)
+    except httpx.HTTPError:
+        return url
+    return hls if r.status_code == 200 and r.text.lstrip().startswith("#EXTM3U") else url
+
+
 async def fetch_tv(playlist: str, names: list[str]) -> dict:
     """The configured channels from the playlist (in that order), with their headers, logos, guide
-    ids and whether they need the proxy."""
+    ids and whether they need the proxy. DASH addresses become HLS where the server has both."""
     async with client(headers={"User-Agent": BROWSER_UA}) as c:
         r = await c.get(playlist)
         r.raise_for_status()
         chans = {ch["name"].casefold(): ch for ch in parse_m3u(r.text)}
         found = [chans[n.casefold()] for n in names if n.casefold() in chans]
+        urls = await asyncio.gather(*(_hls_variant(c, ch) for ch in found))
+        for ch, url in zip(found, urls):
+            ch["url"] = url
         proxies = await asyncio.gather(*(_needs_proxy(c, ch["url"]) for ch in found))
     return {
         "channels": [{"name": ch["name"], "url": ch["url"], "logo": ch.get("tvg-logo"), "tvg_id": ch.get("tvg-id"),
